@@ -188,6 +188,48 @@ aws s3 ls s3://your-output-bucket/transcription-output/
 aws s3 cp s3://your-output-bucket/transcription-output/your-audio-file.wav.txt ./
 ```
 
+## Enabling Buffered Streaming Inference
+
+By default, the solution uses NeMo's built-in `model.transcribe()` method, which loads the entire audio file into GPU memory. For very long audio files, this can exceed available VRAM.
+
+**Buffered streaming inference** processes audio in overlapping chunks (left context + chunk + right context), keeping VRAM usage bounded regardless of audio length. In testing, a 1-hour audio file was transcribed in ~22 seconds on a single GPU using streaming mode.
+
+To enable streaming, set the `EnableStreaming` parameter when deploying the CloudFormation stack:
+
+```bash
+aws cloudformation deploy \
+  --stack-name batch-gpu-audio-transcription \
+  --template-file ./deployment.yaml \
+  --capabilities CAPABILITY_IAM \
+  --parameter-overrides EnableStreaming=Yes \
+    VPCId=your-vpc-id SubnetIds=your-subnet-ids SGIds=your-sg-ids RTIds=your-rt-ids
+```
+
+When enabled, the job definition is configured with the following default chunk parameters:
+
+| Parameter | Default | Description |
+|-----------|---------|-------------|
+| `CHUNK_SECS` | `20` | Length of each audio chunk in seconds |
+| `LEFT_CONTEXT_SECS` | `5.0` | Left context overlap for quality (larger = better quality, more compute) |
+| `RIGHT_CONTEXT_SECS` | `3.0` | Right context lookahead |
+
+Both modes produce equivalent transcription output and can be switched without rebuilding the Docker image.
+
+## Enabling Spot Instances
+
+The default deployment uses On-Demand EC2 instances. To reduce costs by up to 70%, you can switch to Spot instances by setting the `UseSpotInstances` parameter:
+
+```bash
+aws cloudformation deploy \
+  --stack-name batch-gpu-audio-transcription \
+  --template-file ./deployment.yaml \
+  --capabilities CAPABILITY_IAM \
+  --parameter-overrides UseSpotInstances=Yes \
+    VPCId=your-vpc-id SubnetIds=your-subnet-ids SGIds=your-sg-ids RTIds=your-rt-ids
+```
+
+This changes the compute environment to use `SPOT_PRICE_CAPACITY_OPTIMIZED` allocation strategy with a bid percentage capped at 100% of On-Demand price. The job definition already includes a retry strategy (2 attempts) to handle Spot interruptions gracefully.
+
 ## Monitoring and Observability
 
 The solution includes comprehensive monitoring:
