@@ -4,7 +4,7 @@ nemo_toolkit[asr] @ git+https://github.com/NVIDIA/NeMo.git@main
 
 # Audio processing (pinned to 2.8.x — torchaudio 2.9+ has a hard dependency
 # on torchcodec which requires a matching PyTorch ABI build)
-torch==2.8.0
+torch==2.13.0
 torchaudio==2.8.0
 pydub==0.25.1
 librosa==0.11.0
